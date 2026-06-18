@@ -159,7 +159,7 @@ bool run_builtin(const vector<string>& args, vector<Job>& jobs_list, bool& shoul
         return true;
     }
 
-    return false;
+    return false; 
 }
 
 vector<string> parse_arguments(const string& input) {
@@ -323,84 +323,99 @@ int main() {
 
     FdRedirector redirector(output_file, target_fd, append_mode);
 
-    auto pipe_it = find(args.begin(), args.end(), "|");
-    if (pipe_it != args.end()) {
-        vector<string> left_args(args.begin(), pipe_it);
-        vector<string> right_args(pipe_it + 1, args.end());
+    vector<vector<string>> pipeline_cmds;
+    vector<string> current_cmd;
+    bool syntax_error = false;
 
-        if (left_args.empty() || right_args.empty()) {
-            cerr << "syntax error near unexpected token `|'" << endl;
-            continue;
+    for (const auto& arg : args) {
+        if (arg == "|") {
+            if (current_cmd.empty()) {
+                syntax_error = true;
+                break;
+            }
+            pipeline_cmds.push_back(current_cmd);
+            current_cmd.clear();
+        } else {
+            current_cmd.push_back(arg);
         }
+    }
+    if (current_cmd.empty()) {
+        syntax_error = true;
+    } else {
+        pipeline_cmds.push_back(current_cmd);
+    }
 
-        int pipefd[2];
-        if (pipe(pipefd) == -1) {
-            perror("pipe");
-            continue;
-        }
+    if (syntax_error) {
+        cerr << "syntax error near unexpected token `|'" << endl;
+        continue;
+    }
 
-        pid_t pid1 = fork();
-        if (pid1 == 0) {
-            dup2(pipefd[1], STDOUT_FILENO);
-            close(pipefd[0]);
-            close(pipefd[1]);
+    if (pipeline_cmds.size() > 1) {
+        int num_cmds = pipeline_cmds.size();
+        int num_pipes = num_cmds - 1;
+        vector<int> pipefds(2 * num_pipes);
 
-            bool should_exit = false;
-            if (run_builtin(left_args, jobs_list, should_exit)) {
-                exit(should_exit ? 0 : 0);
-            } else {
-                string exec_path_l = get_executable_path(left_args[0]);
-                if (!exec_path_l.empty()) {
-                    vector<char*> c_args_l;
-                    for (const auto& arg : left_args) c_args_l.push_back(const_cast<char*>(arg.c_str()));
-                    c_args_l.push_back(nullptr);
-                    execv(exec_path_l.c_str(), c_args_l.data());
-                } else {
-                    cerr << left_args[0] << ": command not found" << endl;
-                }
-                exit(1);
+        for (int i = 0; i < num_pipes; ++i) {
+            if (pipe(pipefds.data() + i * 2) == -1) {
+                perror("pipe");
             }
         }
 
-        pid_t pid2 = fork();
-        if (pid2 == 0) {
-            dup2(pipefd[0], STDIN_FILENO);
-            close(pipefd[0]);
-            close(pipefd[1]);
-
-            bool should_exit = false;
-            if (run_builtin(right_args, jobs_list, should_exit)) {
-                exit(should_exit ? 0 : 0);
-            } else {
-                string exec_path_r = get_executable_path(right_args[0]);
-                if (!exec_path_r.empty()) {
-                    vector<char*> c_args_r;
-                    for (const auto& arg : right_args) c_args_r.push_back(const_cast<char*>(arg.c_str()));
-                    c_args_r.push_back(nullptr);
-                    execv(exec_path_r.c_str(), c_args_r.data());
-                } else {
-                    cerr << right_args[0] << ": command not found" << endl;
+        vector<pid_t> pids;
+        for (int i = 0; i < num_cmds; ++i) {
+            pid_t pid = fork();
+            if (pid == 0) {
+                if (i != 0) {
+                    dup2(pipefds[(i - 1) * 2], STDIN_FILENO); 
                 }
-                exit(1);
+                if (i != num_cmds - 1) {
+                    dup2(pipefds[i * 2 + 1], STDOUT_FILENO); 
+                }
+
+                for (int j = 0; j < 2 * num_pipes; ++j) {
+                    close(pipefds[j]);
+                }
+
+                bool should_exit = false;
+                if (run_builtin(pipeline_cmds[i], jobs_list, should_exit)) {
+                    exit(should_exit ? 0 : 0);
+                } else {
+                    string exec_path = get_executable_path(pipeline_cmds[i][0]);
+                    if (!exec_path.empty()) {
+                        vector<char*> c_args;
+                        for (const auto& arg : pipeline_cmds[i]) {
+                            c_args.push_back(const_cast<char*>(arg.c_str()));
+                        }
+                        c_args.push_back(nullptr);
+                        execv(exec_path.c_str(), c_args.data());
+                    } else {
+                        cerr << pipeline_cmds[i][0] << ": command not found" << endl;
+                    }
+                    exit(1);
+                }
+            } else if (pid > 0) {
+                pids.push_back(pid);
             }
         }
 
-        close(pipefd[0]);
-        close(pipefd[1]);
+        for (int j = 0; j < 2 * num_pipes; ++j) {
+            close(pipefds[j]);
+        }
 
         if (run_in_background) {
             int next_job_id = get_next_job_id(jobs_list);
-            cout << "[" << next_job_id << "] " << pid2 << endl;
-            jobs_list.push_back({next_job_id, pid2, input, "Running"});
+            pid_t last_pid = pids.back();
+            cout << "[" << next_job_id << "] " << last_pid << endl;
+            jobs_list.push_back({next_job_id, last_pid, input, "Running"});
             sort(jobs_list.begin(), jobs_list.end(), [](const Job& a, const Job& b) {
                 return a.id < b.id;
             });
         } else {
-            int status1, status2;
-            waitpid(pid1, &status1, 0);
-            waitpid(pid2, &status2, 0);
+            for (pid_t p : pids) {
+                int status;
+                waitpid(p, &status, 0);
+            }
         }
-
         continue;
     }
 
