@@ -8,6 +8,7 @@
 #include <sys/wait.h>
 #include <fcntl.h>
 #include <iomanip>
+#include <algorithm>
 
 using namespace std;
 
@@ -18,9 +19,20 @@ struct Job {
     string status;
 };
 
+int get_next_job_id(const vector<Job>& jobs_list) {
+    int id = 1;
+    for (const auto& job : jobs_list) {
+        if (job.id == id) {
+            id++;
+        }
+    }
+    return id;
+}
+
 void print_and_purge_jobs(vector<Job>& jobs_list, bool print_all) {
     vector<Job> active_jobs;
     for (size_t i = 0; i < jobs_list.size(); ++i) {
+        
         if (jobs_list[i].status != "Done") {
             int status;
             pid_t res = waitpid(jobs_list[i].pid, &status, WNOHANG);
@@ -180,7 +192,6 @@ int main() {
 
   string input;
   vector<Job> jobs_list;
-  int next_job_id = 1;
   
   while (true) {
     print_and_purge_jobs(jobs_list, false);
@@ -323,9 +334,14 @@ int main() {
             exit(1); 
         } else if (pid > 0) {
             if (run_in_background) {
+                int next_job_id = get_next_job_id(jobs_list);
                 cout << "[" << next_job_id << "] " << pid << endl;
+                
                 jobs_list.push_back({next_job_id, pid, input, "Running"});
-                next_job_id++;
+                
+                sort(jobs_list.begin(), jobs_list.end(), [](const Job& a, const Job& b) {
+                    return a.id < b.id;
+                });
             } else {
                 int status;
                 waitpid(pid, &status, 0); 
