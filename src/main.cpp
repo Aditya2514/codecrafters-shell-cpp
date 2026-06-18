@@ -98,6 +98,70 @@ string get_executable_path(const string& cmd) {
     return "";
 }
 
+bool run_builtin(const vector<string>& args, vector<Job>& jobs_list, bool& should_exit) {
+    if (args.empty()) return false;
+    string cmd = args[0];
+
+    if (cmd == "exit") {
+        should_exit = true;
+        return true;
+    }
+
+    if (cmd == "jobs") {
+        print_and_purge_jobs(jobs_list, true);
+        return true;
+    }
+
+    if (cmd == "echo") {
+        for (size_t i = 1; i < args.size(); ++i) {
+            cout << args[i];
+            if (i < args.size() - 1) cout << " ";
+        }
+        cout << endl;
+        return true;
+    }
+
+    if (cmd == "pwd") {
+        cout << filesystem::current_path().string() << endl;
+        return true;
+    }
+
+    if (cmd == "cd") {
+        if (args.size() > 1) {
+            string target = args[1];
+            if (target[0] == '~') {
+                const char* home_env = getenv("HOME");
+                if (home_env) {
+                    target.replace(0, 1, home_env);
+                }
+            }
+            if (chdir(target.c_str()) != 0) {
+                cerr << "cd: " << target << ": No such file or directory" << endl;
+            }
+        }
+        return true;
+    }
+
+    if (cmd == "type") {
+        if (args.size() > 1) {
+            string target = args[1];
+            if (target == "echo" || target == "exit" || target == "type" || target == "pwd" || target == "cd" || target == "jobs") {
+                cout << target << " is a shell builtin" << endl;
+            } else {
+                string exec_path = get_executable_path(target);
+                if (!exec_path.empty()) {
+                    cout << target << " is " << exec_path << endl;
+                } else {
+                    cerr << target << ": not found" << endl;
+                }
+            }
+        }
+        return true;
+    }
+
+    return false;
+}
+
 vector<string> parse_arguments(const string& input) {
     vector<string> args;
     string current_arg;
@@ -281,16 +345,19 @@ int main() {
             close(pipefd[0]);
             close(pipefd[1]);
 
-            string cmd_l = left_args[0];
-            string exec_path_l = get_executable_path(cmd_l);
-            if (!exec_path_l.empty()) {
-                vector<char*> c_args_l;
-                for (const auto& arg : left_args) c_args_l.push_back(const_cast<char*>(arg.c_str()));
-                c_args_l.push_back(nullptr);
-                execv(exec_path_l.c_str(), c_args_l.data());
-                exit(1); 
+            bool should_exit = false;
+            if (run_builtin(left_args, jobs_list, should_exit)) {
+                exit(should_exit ? 0 : 0);
             } else {
-                cerr << cmd_l << ": command not found" << endl;
+                string exec_path_l = get_executable_path(left_args[0]);
+                if (!exec_path_l.empty()) {
+                    vector<char*> c_args_l;
+                    for (const auto& arg : left_args) c_args_l.push_back(const_cast<char*>(arg.c_str()));
+                    c_args_l.push_back(nullptr);
+                    execv(exec_path_l.c_str(), c_args_l.data());
+                } else {
+                    cerr << left_args[0] << ": command not found" << endl;
+                }
                 exit(1);
             }
         }
@@ -301,16 +368,19 @@ int main() {
             close(pipefd[0]);
             close(pipefd[1]);
 
-            string cmd_r = right_args[0];
-            string exec_path_r = get_executable_path(cmd_r);
-            if (!exec_path_r.empty()) {
-                vector<char*> c_args_r;
-                for (const auto& arg : right_args) c_args_r.push_back(const_cast<char*>(arg.c_str()));
-                c_args_r.push_back(nullptr);
-                execv(exec_path_r.c_str(), c_args_r.data());
-                exit(1); 
+            bool should_exit = false;
+            if (run_builtin(right_args, jobs_list, should_exit)) {
+                exit(should_exit ? 0 : 0);
             } else {
-                cerr << cmd_r << ": command not found" << endl;
+                string exec_path_r = get_executable_path(right_args[0]);
+                if (!exec_path_r.empty()) {
+                    vector<char*> c_args_r;
+                    for (const auto& arg : right_args) c_args_r.push_back(const_cast<char*>(arg.c_str()));
+                    c_args_r.push_back(nullptr);
+                    execv(exec_path_r.c_str(), c_args_r.data());
+                } else {
+                    cerr << right_args[0] << ": command not found" << endl;
+                }
                 exit(1);
             }
         }
@@ -334,67 +404,13 @@ int main() {
         continue;
     }
 
-    string cmd = args[0];
-
-    if (cmd == "exit") {
-        break;
-    }
-
-    if (cmd == "jobs") {
-        print_and_purge_jobs(jobs_list, true);
+    bool should_exit = false;
+    if (run_builtin(args, jobs_list, should_exit)) {
+        if (should_exit) break;
         continue;
     }
 
-    if (cmd == "echo") {
-        for (size_t i = 1; i < args.size(); ++i) {
-            cout << args[i];
-            if (i < args.size() - 1) cout << " ";
-        }
-        cout << endl;
-        continue;
-    }
-
-    if (cmd == "pwd") {
-        cout << filesystem::current_path().string() << endl;
-        continue;
-    }
-
-    if (cmd == "cd") {
-        if (args.size() > 1) {
-            string target = args[1];
-            
-            if (target[0] == '~') {
-                const char* home_env = getenv("HOME");
-                if (home_env) {
-                    target.replace(0, 1, home_env);
-                }
-            }
-
-            if (chdir(target.c_str()) != 0) {
-                cerr << "cd: " << target << ": No such file or directory" << endl;
-            }
-        }
-        continue;
-    }
-
-    if (cmd == "type") {
-        if (args.size() > 1) {
-            string target = args[1];
-            if (target == "echo" || target == "exit" || target == "type" || target == "pwd" || target == "cd" || target == "jobs") {
-                cout << target << " is a shell builtin" << endl;
-            } else {
-                string exec_path = get_executable_path(target);
-                if (!exec_path.empty()) {
-                    cout << target << " is " << exec_path << endl;
-                } else {
-                    cerr << target << ": not found" << endl;
-                }
-            }
-        }
-        continue;
-    }
-
-    string exec_path = get_executable_path(cmd);
+    string exec_path = get_executable_path(args[0]);
     if (!exec_path.empty()) {
         pid_t pid = fork();
         
@@ -423,7 +439,7 @@ int main() {
             }
         }
     } else {
-        cerr << cmd << ": command not found" << endl;
+        cerr << args[0] << ": command not found" << endl;
     }
   }
 
