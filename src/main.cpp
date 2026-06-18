@@ -181,6 +181,14 @@ int main() {
 
     if (args.empty()) continue;
 
+    bool run_in_background = false;
+    if (args.back() == "&") {
+        run_in_background = true;
+        args.pop_back();
+    }
+
+    if (args.empty()) continue;
+
     FdRedirector redirector(output_file, target_fd, append_mode);
 
     string cmd = args[0];
@@ -256,8 +264,12 @@ int main() {
             execv(exec_path.c_str(), c_args.data());
             exit(1); 
         } else if (pid > 0) {
-            int status;
-            waitpid(pid, &status, 0);
+            if (run_in_background) {
+                cout << "[1] " << pid << endl;
+            } else {
+                int status;
+                waitpid(pid, &status, 0);
+            }
         }
     } else {
         cerr << cmd << ": command not found" << endl;
