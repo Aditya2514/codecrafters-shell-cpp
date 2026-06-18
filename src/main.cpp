@@ -90,13 +90,18 @@ struct FdRedirector {
     int saved_fd;
     bool is_redirected;
 
-    FdRedirector(const string& file, int fd_to_redirect) : target_fd(fd_to_redirect), is_redirected(false) {
+    FdRedirector(const string& file, int fd_to_redirect, bool append) : target_fd(fd_to_redirect), is_redirected(false) {
         if (!file.empty()) {
             if (target_fd == STDOUT_FILENO) cout.flush();
             else if (target_fd == STDERR_FILENO) cerr.flush();
 
             saved_fd = dup(target_fd);
-            int fd = open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            
+            int flags = O_WRONLY | O_CREAT;
+            if (append) flags |= O_APPEND;
+            else flags |= O_TRUNC;
+
+            int fd = open(file.c_str(), flags, 0644);
             if (fd >= 0) {
                 dup2(fd, target_fd);
                 close(fd);
@@ -136,12 +141,22 @@ int main() {
 
     string output_file = "";
     int target_fd = STDOUT_FILENO; 
+    bool append_mode = false;
 
     for (size_t i = 0; i < args.size(); ++i) {
-        if (args[i] == ">" || args[i] == "1>") {
+        if (args[i] == ">>" || args[i] == "1>>") {
             if (i + 1 < args.size()) {
                 output_file = args[i + 1];
                 target_fd = STDOUT_FILENO;
+                append_mode = true;
+                args.erase(args.begin() + i, args.begin() + i + 2);
+                break;
+            }
+        } else if (args[i] == ">" || args[i] == "1>") {
+            if (i + 1 < args.size()) {
+                output_file = args[i + 1];
+                target_fd = STDOUT_FILENO;
+                append_mode = false;
                 args.erase(args.begin() + i, args.begin() + i + 2);
                 break;
             }
@@ -149,6 +164,7 @@ int main() {
             if (i + 1 < args.size()) {
                 output_file = args[i + 1];
                 target_fd = STDERR_FILENO;
+                append_mode = false;
                 args.erase(args.begin() + i, args.begin() + i + 2);
                 break;
             }
@@ -157,7 +173,7 @@ int main() {
 
     if (args.empty()) continue;
 
-    FdRedirector redirector(output_file, target_fd);
+    FdRedirector redirector(output_file, target_fd, append_mode);
 
     string cmd = args[0];
 
