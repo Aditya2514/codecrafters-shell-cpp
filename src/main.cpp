@@ -152,6 +152,14 @@ int main() {
                 args.erase(args.begin() + i, args.begin() + i + 2);
                 break;
             }
+        } else if (args[i] == "2>>") {
+            if (i + 1 < args.size()) {
+                output_file = args[i + 1];
+                target_fd = STDERR_FILENO;
+                append_mode = true;
+                args.erase(args.begin() + i, args.begin() + i + 2);
+                break;
+            }
         } else if (args[i] == ">" || args[i] == "1>") {
             if (i + 1 < args.size()) {
                 output_file = args[i + 1];
