@@ -11,9 +11,15 @@ int main() {
   cout << "$ ";
   
   string input;
-  getline(cin, input);
-  
-  cout << input << ": command not found" << endl;
+  while (true) {
+    cout << "$ ";
+    
+    if (!getline(cin, input)) {
+        break; 
+    }
+
+    cout << input << ": command not found" << endl;
+  }
   
   return 0;
 }
