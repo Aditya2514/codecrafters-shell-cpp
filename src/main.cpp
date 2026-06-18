@@ -208,7 +208,16 @@ int main() {
     }
 
     if (cmd == "jobs") {
+        vector<Job> active_jobs;
+        
         for (size_t i = 0; i < jobs_list.size(); ++i) {
+            int status;
+            pid_t res = waitpid(jobs_list[i].pid, &status, WNOHANG);
+            
+            if (res == jobs_list[i].pid || res == -1) {
+                jobs_list[i].status = "Done";
+            }
+
             char marker = ' ';
             if (i == jobs_list.size() - 1) {
                 marker = '+';
@@ -216,11 +225,27 @@ int main() {
                 marker = '-';
             }
             
-            const auto& job = jobs_list[i];
-            cout << "[" << job.id << "]" << marker << "  " 
-                 << left << setw(24) << job.status 
-                 << job.command << endl;
+            string display_cmd = jobs_list[i].command;
+            if (jobs_list[i].status == "Done") {
+                size_t amp_pos = display_cmd.rfind('&');
+                if (amp_pos != string::npos) {
+                    display_cmd.erase(amp_pos);
+                    while (!display_cmd.empty() && display_cmd.back() == ' ') {
+                        display_cmd.pop_back();
+                    }
+                }
+            }
+
+            cout << "[" << jobs_list[i].id << "]" << marker << "  " 
+                 << left << setw(24) << jobs_list[i].status 
+                 << display_cmd << endl;
+
+            if (jobs_list[i].status != "Done") {
+                active_jobs.push_back(jobs_list[i]);
+            }
         }
+        
+        jobs_list = active_jobs;
         continue;
     }
 
