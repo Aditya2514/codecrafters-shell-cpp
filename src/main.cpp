@@ -21,6 +21,16 @@ int main() {
         break;
     }
 
+    if (input.substr(0, 5) == "echo ") {
+        cout << input.substr(5) << endl;
+        continue;
+    }
+
+    if (input == "echo") {
+        cout << endl;
+        continue;
+    }
+
     cout << input << ": command not found" << endl;
   }
   
