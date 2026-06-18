@@ -86,16 +86,19 @@ vector<string> parse_arguments(const string& input) {
 }
 
 struct FdRedirector {
-    int saved_stdout;
+    int target_fd;
+    int saved_fd;
     bool is_redirected;
 
-    FdRedirector(const string& file) : is_redirected(false) {
+    FdRedirector(const string& file, int fd_to_redirect) : target_fd(fd_to_redirect), is_redirected(false) {
         if (!file.empty()) {
-            cout.flush();
-            saved_stdout = dup(STDOUT_FILENO);
+            if (target_fd == STDOUT_FILENO) cout.flush();
+            else if (target_fd == STDERR_FILENO) cerr.flush();
+
+            saved_fd = dup(target_fd);
             int fd = open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if (fd >= 0) {
-                dup2(fd, STDOUT_FILENO);
+                dup2(fd, target_fd);
                 close(fd);
                 is_redirected = true;
             }
@@ -104,9 +107,11 @@ struct FdRedirector {
 
     ~FdRedirector() {
         if (is_redirected) {
-            cout.flush();
-            dup2(saved_stdout, STDOUT_FILENO);
-            close(saved_stdout);
+            if (target_fd == STDOUT_FILENO) cout.flush();
+            else if (target_fd == STDERR_FILENO) cerr.flush();
+
+            dup2(saved_fd, target_fd);
+            close(saved_fd);
         }
     }
 };
@@ -130,10 +135,20 @@ int main() {
     if (args.empty()) continue;
 
     string output_file = "";
+    int target_fd = STDOUT_FILENO; 
+
     for (size_t i = 0; i < args.size(); ++i) {
         if (args[i] == ">" || args[i] == "1>") {
             if (i + 1 < args.size()) {
                 output_file = args[i + 1];
+                target_fd = STDOUT_FILENO;
+                args.erase(args.begin() + i, args.begin() + i + 2);
+                break;
+            }
+        } else if (args[i] == "2>") {
+            if (i + 1 < args.size()) {
+                output_file = args[i + 1];
+                target_fd = STDERR_FILENO;
                 args.erase(args.begin() + i, args.begin() + i + 2);
                 break;
             }
@@ -142,7 +157,7 @@ int main() {
 
     if (args.empty()) continue;
 
-    FdRedirector redirector(output_file);
+    FdRedirector redirector(output_file, target_fd);
 
     string cmd = args[0];
 
@@ -176,7 +191,7 @@ int main() {
             }
 
             if (chdir(target.c_str()) != 0) {
-                cout << "cd: " << target << ": No such file or directory" << endl;
+                cerr << "cd: " << target << ": No such file or directory" << endl;
             }
         }
         continue;
@@ -192,7 +207,7 @@ int main() {
                 if (!exec_path.empty()) {
                     cout << target << " is " << exec_path << endl;
                 } else {
-                    cout << target << ": not found" << endl;
+                    cerr << target << ": not found" << endl;
                 }
             }
         }
@@ -217,7 +232,7 @@ int main() {
             waitpid(pid, &status, 0);
         }
     } else {
-        cout << cmd << ": command not found" << endl;
+        cerr << cmd << ": command not found" << endl;
     }
   }
 
