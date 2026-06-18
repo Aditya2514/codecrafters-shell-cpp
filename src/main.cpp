@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <vector>
 #include <sys/wait.h>
+#include <fcntl.h>
 
 using namespace std;
 
@@ -46,19 +47,21 @@ vector<string> parse_arguments(const string& input) {
         if (escaped) {
             if (in_double_quotes) {
                 if (c == '"' || c == '\\' || c == '$' || c == '`' || c == '\n') {
-                    current_arg += c;
+                    current_arg += c; 
                 } else {
-                    current_arg += '\\';
-                    current_arg += c;
+                    current_arg += '\\'; 
+                    current_arg += c;    
                 }
             } else {
                 current_arg += c;
             }
             in_token = true;
             escaped = false;
-        } else if (c == '\\' && !in_single_quotes) {
+        } 
+        else if (c == '\\' && !in_single_quotes) {
             escaped = true;
-        } else if (c == '\'' && !in_double_quotes) {
+        } 
+        else if (c == '\'' && !in_double_quotes) {
             in_single_quotes = !in_single_quotes;
             in_token = true;
         } else if (c == '"' && !in_single_quotes) {
@@ -82,6 +85,32 @@ vector<string> parse_arguments(const string& input) {
     return args;
 }
 
+struct FdRedirector {
+    int saved_stdout;
+    bool is_redirected;
+
+    FdRedirector(const string& file) : is_redirected(false) {
+        if (!file.empty()) {
+            cout.flush();
+            saved_stdout = dup(STDOUT_FILENO);
+            int fd = open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd >= 0) {
+                dup2(fd, STDOUT_FILENO);
+                close(fd);
+                is_redirected = true;
+            }
+        }
+    }
+
+    ~FdRedirector() {
+        if (is_redirected) {
+            cout.flush();
+            dup2(saved_stdout, STDOUT_FILENO);
+            close(saved_stdout);
+        }
+    }
+};
+
 int main() {
   cout << unitbuf;
   cerr << unitbuf;
@@ -99,6 +128,21 @@ int main() {
 
     vector<string> args = parse_arguments(input);
     if (args.empty()) continue;
+
+    string output_file = "";
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (args[i] == ">" || args[i] == "1>") {
+            if (i + 1 < args.size()) {
+                output_file = args[i + 1];
+                args.erase(args.begin() + i, args.begin() + i + 2);
+                break;
+            }
+        }
+    }
+
+    if (args.empty()) continue;
+
+    FdRedirector redirector(output_file);
 
     string cmd = args[0];
 
@@ -167,7 +211,7 @@ int main() {
             c_args.push_back(nullptr);
             
             execv(exec_path.c_str(), c_args.data());
-            exit(1);
+            exit(1); 
         } else if (pid > 0) {
             int status;
             waitpid(pid, &status, 0);
