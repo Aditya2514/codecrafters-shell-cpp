@@ -59,10 +59,24 @@ int main() {
         continue;
     }
 
+
+    if (cmd == "cd") {
+        if (space_pos != string::npos) {
+            string target = input.substr(space_pos + 1);
+            
+            // chdir() attempts to change the directory at the OS level.
+            // It returns 0 on success, and -1 if it fails (e.g., path doesn't exist).
+            if (chdir(target.c_str()) != 0) {
+                cout << "cd: " << target << ": No such file or directory" << endl;
+            }
+        }
+        continue;
+    }
+
     if (cmd == "type") {
         if (space_pos != string::npos) {
             string target = input.substr(space_pos + 1);
-            if (target == "echo" || target == "exit" || target == "type" || target == "pwd") {
+            if (target == "echo" || target == "exit" || target == "type" || target == "pwd" || target == "cd") {
                 cout << target << " is a shell builtin" << endl;
             } else {
                 string exec_path = get_executable_path(target);
