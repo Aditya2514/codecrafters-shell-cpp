@@ -10,6 +10,13 @@
 using namespace std;
 
 string get_executable_path(const string& cmd) {
+    if (cmd.find('/') != string::npos) {
+        if (access(cmd.c_str(), X_OK) == 0) {
+            return cmd;
+        }
+        return "";
+    }
+
     const char* path_env = getenv("PATH");
     if (!path_env) return "";
 
