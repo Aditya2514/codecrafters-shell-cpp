@@ -194,7 +194,7 @@ int main() {
     bool run_in_background = false;
     if (args.back() == "&") {
         run_in_background = true;
-        args.pop_back();
+        args.pop_back(); 
     }
 
     if (args.empty()) continue;
@@ -208,8 +208,16 @@ int main() {
     }
 
     if (cmd == "jobs") {
-        for (const auto& job : jobs_list) {
-            cout << "[" << job.id << "]+  " 
+        for (size_t i = 0; i < jobs_list.size(); ++i) {
+            char marker = ' ';
+            if (i == jobs_list.size() - 1) {
+                marker = '+';
+            } else if (i == jobs_list.size() - 2) {
+                marker = '-';
+            }
+            
+            const auto& job = jobs_list[i];
+            cout << "[" << job.id << "]" << marker << "  " 
                  << left << setw(24) << job.status 
                  << job.command << endl;
         }
