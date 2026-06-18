@@ -18,6 +18,51 @@ struct Job {
     string status;
 };
 
+void print_and_purge_jobs(vector<Job>& jobs_list, bool print_all) {
+    vector<Job> active_jobs;
+    for (size_t i = 0; i < jobs_list.size(); ++i) {
+        if (jobs_list[i].status != "Done") {
+            int status;
+            pid_t res = waitpid(jobs_list[i].pid, &status, WNOHANG);
+            if (res == jobs_list[i].pid) {
+                if (WIFEXITED(status)) {
+                    jobs_list[i].status = "Done";
+                }
+            } else if (res == -1) {
+                jobs_list[i].status = "Done";
+            }
+        }
+
+        bool is_done = (jobs_list[i].status == "Done");
+        
+        if (print_all || is_done) {
+            char marker = ' ';
+            if (i == jobs_list.size() - 1) marker = '+';
+            else if (i == jobs_list.size() - 2) marker = '-';
+
+            string display_cmd = jobs_list[i].command;
+            if (is_done) {
+                size_t amp_pos = display_cmd.rfind('&');
+                if (amp_pos != string::npos) {
+                    display_cmd.erase(amp_pos);
+                    while (!display_cmd.empty() && display_cmd.back() == ' ') {
+                        display_cmd.pop_back();
+                    }
+                }
+            }
+
+            cout << "[" << jobs_list[i].id << "]" << marker << "  " 
+                 << left << setw(24) << jobs_list[i].status 
+                 << display_cmd << endl;
+        }
+
+        if (!is_done) {
+            active_jobs.push_back(jobs_list[i]);
+        }
+    }
+    jobs_list = active_jobs;
+}
+
 string get_executable_path(const string& cmd) {
     if (cmd.find('/') != string::npos) {
         if (access(cmd.c_str(), X_OK) == 0) {
@@ -138,6 +183,8 @@ int main() {
   int next_job_id = 1;
   
   while (true) {
+    print_and_purge_jobs(jobs_list, false);
+
     cout << "$ ";
     
     if (!getline(cin, input)) {
@@ -208,48 +255,7 @@ int main() {
     }
 
     if (cmd == "jobs") {
-        vector<Job> active_jobs;
-        
-        for (size_t i = 0; i < jobs_list.size(); ++i) {
-            int status;
-            pid_t res = waitpid(jobs_list[i].pid, &status, WNOHANG);
-            
-            if (res == jobs_list[i].pid) {
-                if (WIFEXITED(status)) {
-                    jobs_list[i].status = "Done";
-                }
-            } else if (res == -1) {
-                jobs_list[i].status = "Done";
-            }
-
-            char marker = ' ';
-            if (i == jobs_list.size() - 1) {
-                marker = '+';
-            } else if (i == jobs_list.size() - 2) {
-                marker = '-';
-            }
-            
-            string display_cmd = jobs_list[i].command;
-            if (jobs_list[i].status == "Done") {
-                size_t amp_pos = display_cmd.rfind('&');
-                if (amp_pos != string::npos) {
-                    display_cmd.erase(amp_pos);
-                    while (!display_cmd.empty() && display_cmd.back() == ' ') {
-                        display_cmd.pop_back();
-                    }
-                }
-            }
-
-            cout << "[" << jobs_list[i].id << "]" << marker << "  " 
-                 << left << setw(24) << jobs_list[i].status 
-                 << display_cmd << endl;
-
-            if (jobs_list[i].status != "Done") {
-                active_jobs.push_back(jobs_list[i]);
-            }
-        }
-        
-        jobs_list = active_jobs;
+        print_and_purge_jobs(jobs_list, true);
         continue;
     }
 
