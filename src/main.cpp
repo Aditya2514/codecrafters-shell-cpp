@@ -214,7 +214,11 @@ int main() {
             int status;
             pid_t res = waitpid(jobs_list[i].pid, &status, WNOHANG);
             
-            if (res == jobs_list[i].pid || res == -1) {
+            if (res == jobs_list[i].pid) {
+                if (WIFEXITED(status)) {
+                    jobs_list[i].status = "Done";
+                }
+            } else if (res == -1) {
                 jobs_list[i].status = "Done";
             }
 
