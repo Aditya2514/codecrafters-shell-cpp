@@ -15,7 +15,6 @@ string get_executable_path(const string& cmd) {
     
     while (getline(ss, dir, ':')) {
         string full_path = dir + "/" + cmd;
-        
         if (access(full_path.c_str(), X_OK) == 0) {
             return full_path;
         }
@@ -36,37 +35,47 @@ int main() {
         break; 
     }
 
-    if (input == "exit" || input == "exit 0") {
+    if (input.empty()) continue;
+
+    size_t space_pos = input.find(' ');
+    string cmd = (space_pos != string::npos) ? input.substr(0, space_pos) : input;
+
+    if (cmd == "exit") {
         break;
     }
 
-    if (input.substr(0, 5) == "echo ") {
-        cout << input.substr(5) << endl;
-        continue;
-    }
-
-    if (input == "echo") {
-        cout << endl;
-        continue;
-    }
-
-    if (input.substr(0, 5) == "type ") {
-        string cmd = input.substr(5);
-        
-        if (cmd == "echo" || cmd == "exit" || cmd == "type") {
-            cout << cmd << " is a shell builtin" << endl;
+    if (cmd == "echo") {
+        if (space_pos != string::npos) {
+            cout << input.substr(space_pos + 1) << endl;
         } else {
-            string exec_path = get_executable_path(cmd);
-            if (!exec_path.empty()) {
-                cout << cmd << " is " << exec_path << endl;
+            cout << endl;
+        }
+        continue;
+    }
+
+    if (cmd == "type") {
+        if (space_pos != string::npos) {
+            string target = input.substr(space_pos + 1);
+            if (target == "echo" || target == "exit" || target == "type") {
+                cout << target << " is a shell builtin" << endl;
             } else {
-                cout << cmd << ": not found" << endl;
+                string exec_path = get_executable_path(target);
+                if (!exec_path.empty()) {
+                    cout << target << " is " << exec_path << endl;
+                } else {
+                    cout << target << ": not found" << endl;
+                }
             }
         }
         continue;
     }
 
-    cout << input << ": command not found" << endl;
+    string exec_path = get_executable_path(cmd);
+    if (!exec_path.empty()) {
+        system(input.c_str());
+    } else {
+        cout << cmd << ": command not found" << endl;
+    }
   }
 
   return 0;
