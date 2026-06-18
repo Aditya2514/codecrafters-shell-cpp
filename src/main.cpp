@@ -31,11 +31,18 @@ vector<string> parse_arguments(const string& input) {
     bool in_single_quotes = false;
     bool in_double_quotes = false;
     bool in_token = false;
+    bool escaped = false;
 
     for (size_t i = 0; i < input.length(); ++i) {
         char c = input[i];
 
-        if (c == '\'' && !in_double_quotes) {
+        if (escaped) {
+            current_arg += c;
+            in_token = true;
+            escaped = false;
+        } else if (c == '\\' && !in_single_quotes && !in_double_quotes) {
+            escaped = true;
+        } else if (c == '\'' && !in_double_quotes) {
             in_single_quotes = !in_single_quotes;
             in_token = true;
         } else if (c == '"' && !in_single_quotes) {
