@@ -7,8 +7,16 @@
 #include <vector>
 #include <sys/wait.h>
 #include <fcntl.h>
+#include <iomanip>
 
 using namespace std;
+
+struct Job {
+    int id;
+    pid_t pid;
+    string command;
+    string status;
+};
 
 string get_executable_path(const string& cmd) {
     if (cmd.find('/') != string::npos) {
@@ -126,6 +134,8 @@ int main() {
   cerr << unitbuf;
 
   string input;
+  vector<Job> jobs_list;
+  int next_job_id = 1;
   
   while (true) {
     cout << "$ ";
@@ -198,6 +208,11 @@ int main() {
     }
 
     if (cmd == "jobs") {
+        for (const auto& job : jobs_list) {
+            cout << "[" << job.id << "]+  " 
+                 << left << setw(24) << job.status 
+                 << job.command << endl;
+        }
         continue;
     }
 
@@ -265,10 +280,12 @@ int main() {
             exit(1); 
         } else if (pid > 0) {
             if (run_in_background) {
-                cout << "[1] " << pid << endl;
+                cout << "[" << next_job_id << "] " << pid << endl;
+                jobs_list.push_back({next_job_id, pid, input, "Running"});
+                next_job_id++;
             } else {
                 int status;
-                waitpid(pid, &status, 0);
+                waitpid(pid, &status, 0); 
             }
         }
     } else {
