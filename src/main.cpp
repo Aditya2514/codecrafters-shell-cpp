@@ -1,11 +1,19 @@
 #include <iostream>
 #include <string>
 
-int main() {
-  // Flush after every std::cout / std:cerr
-  std::cout << std::unitbuf;
-  std::cerr << std::unitbuf;
+using namespace std;
 
-  // TODO: Uncomment the code below to pass the first stage
-  std::cout << "$ ";
+int main() {
+  // Ensure both streams are unbuffered so prompts appear immediately
+  cout << unitbuf;
+  cerr << unitbuf;
+
+  cout << "$ ";
+  
+  string input;
+  getline(cin, input);
+  
+  cout << input << ": command not found" << endl;
+  
+  return 0;
 }
