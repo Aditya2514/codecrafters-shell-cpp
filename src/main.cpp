@@ -8,7 +8,6 @@ int main() {
   cout << unitbuf;
   cerr << unitbuf;
 
-  cout << "$ ";
   
   string input;
   while (true) {
