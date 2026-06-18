@@ -37,10 +37,19 @@ vector<string> parse_arguments(const string& input) {
         char c = input[i];
 
         if (escaped) {
-            current_arg += c;
+            if (in_double_quotes) {
+                if (c == '"' || c == '\\' || c == '$' || c == '`' || c == '\n') {
+                    current_arg += c;
+                } else {
+                    current_arg += '\\';
+                    current_arg += c;
+                }
+            } else {
+                current_arg += c;
+            }
             in_token = true;
             escaped = false;
-        } else if (c == '\\' && !in_single_quotes && !in_double_quotes) {
+        } else if (c == '\\' && !in_single_quotes) {
             escaped = true;
         } else if (c == '\'' && !in_double_quotes) {
             in_single_quotes = !in_single_quotes;
