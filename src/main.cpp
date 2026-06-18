@@ -31,6 +31,16 @@ int main() {
         continue;
     }
 
+    if (input.substr(0, 5) == "type ") {
+        string cmd = input.substr(5);
+        if (cmd == "echo" || cmd == "exit" || cmd == "type") {
+            cout << cmd << " is a shell builtin" << endl;
+        } else {
+            cout << cmd << ": not found" << endl;
+        }
+        continue;
+    }
+
     cout << input << ": command not found" << endl;
   }
   
