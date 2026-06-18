@@ -3,6 +3,7 @@
 #include <sstream>
 #include <cstdlib>
 #include <unistd.h>
+#include <filesystem>
 
 using namespace std;
 
@@ -53,10 +54,15 @@ int main() {
         continue;
     }
 
+    if (cmd == "pwd") {
+        cout << filesystem::current_path().string() << endl;
+        continue;
+    }
+
     if (cmd == "type") {
         if (space_pos != string::npos) {
             string target = input.substr(space_pos + 1);
-            if (target == "echo" || target == "exit" || target == "type") {
+            if (target == "echo" || target == "exit" || target == "type" || target == "pwd") {
                 cout << target << " is a shell builtin" << endl;
             } else {
                 string exec_path = get_executable_path(target);
