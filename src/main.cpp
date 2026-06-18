@@ -86,7 +86,7 @@ vector<string> parse_arguments(const string& input) {
 }
 
 struct FdRedirector {
-    int target_fd;
+    int target_fd; 
     int saved_fd;
     bool is_redirected;
 
@@ -95,7 +95,7 @@ struct FdRedirector {
             if (target_fd == STDOUT_FILENO) cout.flush();
             else if (target_fd == STDERR_FILENO) cerr.flush();
 
-            saved_fd = dup(target_fd);
+            saved_fd = dup(target_fd); 
             
             int flags = O_WRONLY | O_CREAT;
             if (append) flags |= O_APPEND;
@@ -103,7 +103,7 @@ struct FdRedirector {
 
             int fd = open(file.c_str(), flags, 0644);
             if (fd >= 0) {
-                dup2(fd, target_fd);
+                dup2(fd, target_fd); 
                 close(fd);
                 is_redirected = true;
             }
@@ -141,7 +141,7 @@ int main() {
 
     string output_file = "";
     int target_fd = STDOUT_FILENO; 
-    bool append_mode = false;
+    bool append_mode = false; 
 
     for (size_t i = 0; i < args.size(); ++i) {
         if (args[i] == ">>" || args[i] == "1>>") {
@@ -164,14 +164,14 @@ int main() {
             if (i + 1 < args.size()) {
                 output_file = args[i + 1];
                 target_fd = STDOUT_FILENO;
-                append_mode = false;
+                append_mode = false; 
                 args.erase(args.begin() + i, args.begin() + i + 2);
                 break;
             }
-        } else if (args[i] == "2>") {
+        } else if (args[i] == "2>") { 
             if (i + 1 < args.size()) {
                 output_file = args[i + 1];
-                target_fd = STDERR_FILENO;
+                target_fd = STDERR_FILENO; 
                 append_mode = false;
                 args.erase(args.begin() + i, args.begin() + i + 2);
                 break;
@@ -187,6 +187,10 @@ int main() {
 
     if (cmd == "exit") {
         break;
+    }
+
+    if (cmd == "jobs") {
+        continue;
     }
 
     if (cmd == "echo") {
@@ -224,7 +228,7 @@ int main() {
     if (cmd == "type") {
         if (args.size() > 1) {
             string target = args[1];
-            if (target == "echo" || target == "exit" || target == "type" || target == "pwd" || target == "cd") {
+            if (target == "echo" || target == "exit" || target == "type" || target == "pwd" || target == "cd" || target == "jobs") {
                 cout << target << " is a shell builtin" << endl;
             } else {
                 string exec_path = get_executable_path(target);
