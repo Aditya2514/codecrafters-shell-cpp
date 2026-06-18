@@ -64,6 +64,13 @@ int main() {
         if (space_pos != string::npos) {
             string target = input.substr(space_pos + 1);
           
+            if (target[0] == '~') {
+                const char* home_env = getenv("HOME");
+                if (home_env) {
+                    target.replace(0, 1, home_env);
+                }
+            }
+            
             if (chdir(target.c_str()) != 0) {
                 cout << "cd: " << target << ": No such file or directory" << endl;
             }
