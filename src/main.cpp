@@ -259,6 +259,81 @@ int main() {
 
     FdRedirector redirector(output_file, target_fd, append_mode);
 
+    auto pipe_it = find(args.begin(), args.end(), "|");
+    if (pipe_it != args.end()) {
+        vector<string> left_args(args.begin(), pipe_it);
+        vector<string> right_args(pipe_it + 1, args.end());
+
+        if (left_args.empty() || right_args.empty()) {
+            cerr << "syntax error near unexpected token `|'" << endl;
+            continue;
+        }
+
+        int pipefd[2];
+        if (pipe(pipefd) == -1) {
+            perror("pipe");
+            continue;
+        }
+
+        pid_t pid1 = fork();
+        if (pid1 == 0) {
+            dup2(pipefd[1], STDOUT_FILENO);
+            close(pipefd[0]);
+            close(pipefd[1]);
+
+            string cmd_l = left_args[0];
+            string exec_path_l = get_executable_path(cmd_l);
+            if (!exec_path_l.empty()) {
+                vector<char*> c_args_l;
+                for (const auto& arg : left_args) c_args_l.push_back(const_cast<char*>(arg.c_str()));
+                c_args_l.push_back(nullptr);
+                execv(exec_path_l.c_str(), c_args_l.data());
+                exit(1); 
+            } else {
+                cerr << cmd_l << ": command not found" << endl;
+                exit(1);
+            }
+        }
+
+        pid_t pid2 = fork();
+        if (pid2 == 0) {
+            dup2(pipefd[0], STDIN_FILENO);
+            close(pipefd[0]);
+            close(pipefd[1]);
+
+            string cmd_r = right_args[0];
+            string exec_path_r = get_executable_path(cmd_r);
+            if (!exec_path_r.empty()) {
+                vector<char*> c_args_r;
+                for (const auto& arg : right_args) c_args_r.push_back(const_cast<char*>(arg.c_str()));
+                c_args_r.push_back(nullptr);
+                execv(exec_path_r.c_str(), c_args_r.data());
+                exit(1); 
+            } else {
+                cerr << cmd_r << ": command not found" << endl;
+                exit(1);
+            }
+        }
+
+        close(pipefd[0]);
+        close(pipefd[1]);
+
+        if (run_in_background) {
+            int next_job_id = get_next_job_id(jobs_list);
+            cout << "[" << next_job_id << "] " << pid2 << endl;
+            jobs_list.push_back({next_job_id, pid2, input, "Running"});
+            sort(jobs_list.begin(), jobs_list.end(), [](const Job& a, const Job& b) {
+                return a.id < b.id;
+            });
+        } else {
+            int status1, status2;
+            waitpid(pid1, &status1, 0);
+            waitpid(pid2, &status2, 0);
+        }
+
+        continue;
+    }
+
     string cmd = args[0];
 
     if (cmd == "exit") {
