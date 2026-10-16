@@ -1,34 +1,48 @@
-[![progress-banner](https://backend.codecrafters.io/progress/shell/b670d981-2045-420c-9e3d-493ec4fdd8bb)](https://app.codecrafters.io/users/Aditya2514?r=2qF)
+# A POSIX-style shell in C++
 
-This is a starting point for C++ solutions to the
-["Build Your Own Shell" Challenge](https://app.codecrafters.io/courses/shell/overview).
+A small Unix shell written from scratch in C++23, built through the
+[CodeCrafters "Build Your Own Shell"](https://app.codecrafters.io/courses/shell/overview) challenge.
+Everything is in one file, [`src/main.cpp`](src/main.cpp) (~460 lines), using raw POSIX calls:
+`fork`, `execv`, `pipe`, `dup2` and `waitpid`.
 
-In this challenge, you'll build your own POSIX compliant shell that's capable of
-interpreting shell commands, running external programs and builtin commands like
-cd, pwd, echo and more. Along the way, you'll learn about shell command parsing,
-REPLs, builtin commands, and more.
-
-**Note**: If you're viewing this repo on GitHub, head over to
-[codecrafters.io](https://codecrafters.io) to try the challenge.
-
-# Passing the first stage
-
-The entry point for your `shell` implementation is in `src/main.cpp`. Study and
-uncomment the relevant code, then run the command below to execute the tests on
-our servers:
-
-```sh
-codecrafters submit
+```text
+$ echo "hello   world" 'single $HOME'
+hello   world single $HOME
+$ type ls
+ls is /usr/bin/ls
+$ echo one two | wc -w
+2
+$ ls /nonexistent 2> err.txt
+$ sleep 5 &
+[1] 3673
+$ jobs
+[1]+  Running                 sleep 5 &
 ```
 
-Time to move on to the next stage!
+## What it does
 
-# Stage 2 & beyond
+| Area | Supported |
+| :--- | :--- |
+| Builtins | `echo`, `exit`, `pwd`, `cd` (absolute, relative, `~`), `type`, `jobs` |
+| Programs | Looks up executables on `$PATH` and runs them with `fork` + `exec` |
+| Quoting | Single quotes, double quotes, and backslash escapes, following POSIX rules for what `\` escapes inside double quotes |
+| Redirection | `>`, `1>`, `>>`, `1>>`, `2>`, `2>>` for builtins and external programs |
+| Pipelines | Any number of stages (`a \| b \| c`), each stage its own process wired with `pipe` + `dup2` |
+| Jobs | `cmd &` runs in the background; `jobs` lists them and reaps finished ones with `waitpid(WNOHANG)` |
 
-Note: This section is for stages 2 and beyond.
+## How it works
 
-1. Ensure you have `cmake` installed locally
-1. Run `./your_program.sh` to run your program, which is implemented in
-   `src/main.cpp`.
-1. Run `codecrafters submit` to submit your solution to CodeCrafters. Test
-   output will be streamed to your terminal.
+1. **Read** a line from stdin.
+2. **Tokenize** it character by character, tracking single-quote, double-quote and escape state, so `'a  b'` stays one argument and `"\$"` becomes `$`.
+3. **Split** on `|` into pipeline stages and pull redirection operators out of the argument list.
+4. **Run**: builtins execute in the shell process with stdout/stderr temporarily `dup2`'d to the redirect target and restored afterwards; external commands are forked, redirected in the child, and `exec`'d. Pipelines create `n-1` pipes up front and close every unused end in each child, so readers see EOF.
+
+## Build and run
+
+Needs CMake 3.13+, a C++23 compiler and `libreadline-dev` (linked by the CMake file).
+
+```sh
+cmake -S . -B build
+cmake --build build
+./build/shell
+```
